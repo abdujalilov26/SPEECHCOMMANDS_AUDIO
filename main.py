@@ -6,6 +6,7 @@ from torchaudio import transforms
 import io
 import torch.nn.functional as F
 import soundfile as sf
+import streamlit as st
 
 
 
@@ -38,7 +39,7 @@ class CheckAudio(nn.Module):
 
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-label = torch.load('label.pth')
+label = torch.load('label_speech.pth')
 index_to_label = {ind: lab for ind, lab in enumerate(label)}
 model = CheckAudio()
 model.load_state_dict(torch.load('model_speech.pth', map_location=device))
@@ -76,11 +77,21 @@ def change_audio(waveform, sample_rate):
 
 check_audio = FastAPI()
 
+st.title('Model SPEECH COMMAND')
+st.text('Загрузите аудиофайл')
 
-@check_audio.post('/predict/')
-async def predict_audio(file: UploadFile = File(...,)):
+
+
+audio_file = st.file_uploader('Выбери файл', type='wav')
+
+if not audio_file:
+    st.warning('Загрузите .wav файл')
+else:
+    st.audio(audio_file)
+
+if st.button('Разпознать'):
     try:
-        data = await file.read()
+        data = audio_file.read()
         if not data:
             raise HTTPException(status_code=400, detail='Файл пустой')
 
@@ -93,12 +104,9 @@ async def predict_audio(file: UploadFile = File(...,)):
             y_pred = model(spec)
             pred_ind = torch.argmax(y_pred, dim=1).item()
             pred_class = index_to_label[pred_ind]
-            return {'Индекс':pred_ind, 'Класс': index_to_label[pred_class]}
-
-
+            st.write({'Индекс':pred_ind, 'Класс': pred_class})
 
 
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-if __name__ == "__main__":
-    uvicorn.run(check_audio, host='127.0.0.1', port=8001)
+        st.exception(f'{e}')
+
